@@ -1,0 +1,6 @@
+{
+  "name": "Hello World",
+  "description": "Entorno web mínimo Hello World para el proyecto móvil Kotlin + Rust.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

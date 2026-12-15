@@ -1,0 +1,39 @@
+# Manifiesto del núcleo nativo de grabación en Rust (cdylib para Android + rlib para tests).
+# Todas las dependencias utilizan licencias permisivas (MIT / Apache-2.0) sin copyleft.
+
+[package]
+name = "velocerec_core"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Motor nativo de captura y renderizado OpenGL ES 3.0/2.0 en Rust para VeloceRec"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "velocerec_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Puente JNI moderno (v0.22.5) con seguridad de lifetimes Env/EnvUnowned
+jni = "0.22.5"
+# Cargador de funciones OpenGL ES 3.0 / 2.0
+glow = "0.18.0"
+# Manejo de contextos y superficies EGL con carga dinámica de libEGL.so
+khronos-egl = { version = "6.0.0", features = ["dynamic", "1_4"] }
+libloading = "0.8.6"
+# Logging estructurado y errores ergonómicos
+log = "0.4.35"
+thiserror = "2.0.21"
+parking_lot = "0.13.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Bindings oficiales del NDK de Android (API 28 / Android 9 en adelante)
+ndk = { version = "0.9.0", features = ["api-level-28", "audio", "media"] }
+ndk-sys = "0.6.0+11769913"
+android_logger = "0.15.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

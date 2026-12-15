@@ -1,0 +1,15 @@
+#!/bin/sh
+# Script POSIX de Gradle Wrapper para ejecutar compilaciones reproducibles desde terminal o CI.
+APP_HOME=$(cd "$(dirname "$0")" && pwd)
+CLASSPATH="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
+
+if [ ! -f "$CLASSPATH" ]; then
+  if command -v gradle >/dev/null 2>&1; then
+    exec gradle "$@"
+  else
+    echo "Error: gradle-wrapper.jar no encontrado y 'gradle' no está en PATH." >&2
+    exit 1
+  fi
+fi
+
+exec java -Xmx64m -Xms64m -Dorg.gradle.appname=gradlew -classpath "$CLASSPATH" org.gradle.wrapper.GradleWrapperMain "$@"

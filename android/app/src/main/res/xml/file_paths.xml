@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path
+        name="velocerec_movies"
+        path="Movies/VeloceRec" />
+    <files-path
+        name="velocerec_internal"
+        path="VeloceRec" />
+</paths>
