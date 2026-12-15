@@ -12,9 +12,9 @@ Si eres un modelo o agente de programación retomando **VeloceRec Studio**, lee 
 3. **Trampas comunes ya resueltas (no reintroducir)**:
    - En `jni 0.22.5`, `jboolean` es `bool` (no `u8`), `throw_new` usa `JNIString` / `jni_str!`, y `JShortArray` usa `.get_region(env, ...)`.
    - En `cargo-ndk 4.1.2`, la API de Android es `--platform 28` (no `-p 28`).
-   - En `ndk-sys 0.6.0`, usa `ndk_sys::AMEDIA_OK` y `ndk_sys::AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4` directamente.
+   - En `ndk-sys 0.6.0`, usa `ndk_sys::media_status_t::AMEDIA_OK` y `ndk_sys::OutputFormat::AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4`, y convierte punteros JNI con `as *mut _` / `as _` (los alias de `jni_sys` en `ndk_sys` son privados).
    - En `AGP 9.5.3`, Kotlin viene integrado: no agregues el plugin `org.jetbrains.kotlin.android`.
-   - En `Cargo.toml`, mantén las dependencias exclusivas de Android bajo `[target.'cfg(target_os = "android")'.dependencies]`.
+   - En `Cargo.toml`, mantén las dependencias exclusivas de Android bajo `[target.'cfg(target_os = "android")'.dependencies]` sin dependencias sin uso ni metadata `+build` en la versión.
 4. **Checklist tras cada edición**:
    - Si editaste archivos web, ejecuta `compile_applet` y `lint_applet`.
    - Si editaste Rust/Android, revisa que `AI_CONTEXT.md`, `STRUCTURE.md` y `.github/workflows/build-apk.yml` sigan alineados antes de que el usuario compile en GitHub Actions desde su teléfono.

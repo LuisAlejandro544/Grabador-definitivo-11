@@ -17,7 +17,10 @@
 
 ## 3. Versiones Exactas y Peculiaridades de API
 - **Rust `1.100.1` (`edition = "2024"`)**:
-  - `cargo::unused_dependencies` está activo por defecto: las dependencias exclusivas de Android (`glow`, `khronos-egl`, `libloading`, `ndk`, `ndk-sys`, `android_logger`) deben permanecer bajo `[target.'cfg(target_os = "android")'.dependencies]`.
+  - `cargo::unused_dependencies` está activo por defecto: las dependencias exclusivas de Android (`glow`, `khronos-egl`, `libloading`, `ndk-sys`, `android_logger`) deben permanecer bajo `[target.'cfg(target_os = "android")'.dependencies]` sin metadata semver extra (`ndk-sys = "0.6.0"`).
+- **`ndk-sys 0.6.0`**:
+  - Las constantes de enums nombrados viven bajo su tipo (`ndk_sys::media_status_t::AMEDIA_OK`, `ndk_sys::OutputFormat::AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4`).
+  - Los alias `ndk_sys::JNIEnv` y `ndk_sys::jobject` son privados dentro del crate; usar `as *mut _` / `as _` al pasar punteros desde `jni 0.22.5`.
 - **`jni 0.22.5`**:
   - Usa `EnvUnowned<'caller>` + `unowned_env.with_env(|env| ...).resolve::<ThrowRuntimeExAndDefault>()`.
   - `jboolean` es `bool` en Rust (no `u8`).
@@ -27,7 +30,7 @@
   - El nivel de API Android se pasa con `--platform 28` (o `-P 28`), **nunca** `-p 28` (`-p` pertenece a `--package` de Cargo).
 - **Android Gradle Plugin `9.5.3` + Gradle `9.6.0` + Kotlin `2.5.0`**:
   - AGP 9.x trae Kotlin integrado: **no** aplicar `org.jetbrains.kotlin.android` en módulos Android.
-  - Usar únicamente `com.android.application` / `com.android.library` + `org.jetbrains.kotlin.plugin.compose`.
+  - En `/android/build.gradle.kts` se declara `alias(libs.plugins.kotlin.jvm) apply false` para alinear el compilador Kotlin integrado a `2.5.0` junto a `org.jetbrains.kotlin.plugin.compose`.
 
 ## 4. Limitaciones de Android a Recordar Antes de Añadir Funciones
 - **API 28 (Android 9)**: Soporta `ASurfaceTexture`, `AAudio` y `AMediaCodec_createInputSurface`, pero **no** soporta `AudioPlaybackCaptureConfiguration` ni `MediaStore.IS_PENDING`. Cualquier funcionalidad nueva de API 29+ debe protegerse con `Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q`.
