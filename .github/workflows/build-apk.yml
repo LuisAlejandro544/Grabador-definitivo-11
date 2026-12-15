@@ -56,7 +56,7 @@ jobs:
       - name: Verificar motor OpenGL ES y NDK en Android (32 y 64 bits)
         working-directory: rust
         run: |
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -p 28 check
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --platform 28 check
           cargo clean
 
       - name: Configurar Gradle 9.6.0

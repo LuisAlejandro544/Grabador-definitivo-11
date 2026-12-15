@@ -1,20 +1,32 @@
-# VeloceRec Studio (Kotlin + Rust + OpenGL ES 3.0 / 2.0)
+# VeloceRec Studio — Grabador de Pantalla de Nivel PC en Móvil (Kotlin + Rust)
 
-Grabador de pantalla modular para Android 9.0 (API 28) en adelante, diseñado con **Jetpack Compose** en Kotlin y un motor nativo de captura, renderizado y codificación en **Rust**.
+**VeloceRec Studio** es un grabador de pantalla móvil deliberadamente **complejo y de ingeniería avanzada**, diseñado con la meta de acercarse a la arquitectura y capacidades de un grabador profesional de escritorio/PC (como OBS o ShadowPlay en pipeline nativo), **respetando de forma realista las limitaciones técnicas y de seguridad de Android** desde **Android 9.0 (API 28)** en adelante.
 
-## Arquitectura del proyecto
+## Visión y Alcance Técnico
 
-- **`rust/`** (`velocerec_core`, Rust `1.100.1`, Edition `2024`):
-  - `src/lib.rs`: Puente JNI (`jni` `0.22.5`) donde Rust recibe configuración, **solicita el permiso de captura a Kotlin** y gestiona el ciclo de vida.
-  - `src/gl_renderer.rs`: Renderizador GPU zero-copy en **OpenGL ES 3.0** (`#version 300 es` + VAO) con **fallback automático a OpenGL ES 2.0** (`#version 100`) mediante `khronos-egl` + `glow`.
-  - `src/encoder.rs`: Codificador hardware `AMediaCodec` (`H.264 AVC` / `H.265 HEVC` con fallback) y multiplexado MP4 mediante `AMediaMuxer`.
-  - `src/audio.rs`: Captura de micrófono en baja latencia vía `AAudio` y mezclador PCM saturante para audio interno (Android 10+).
-  - `src/config.rs`: Validación de resoluciones, bitrate, FPS y tests unitarios (`cargo test`).
-- **`android/`** (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, Compose BOM `2026.12.00`):
-  - `:app`: Actividad principal, navegación animada entre pantallas y `ScreenCaptureService`.
-  - `:core:model`: Modelos inmutables de dominio.
-  - `:core:rustbridge`: Puente JNI y tarea Gradle `cargoNdkBuild` para compilar `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
-  - `:core:data`: Persistencia con DataStore y biblioteca MediaStore compatible desde Android 9.
-  - `:core:ui`: Sistema de diseño con temas Oscuro Estudio / Claro Editorial y componentes animados.
-  - `:feature:studio`, `:feature:library`, `:feature:settings`: Pantallas dedicadas y popups modales.
-- **`.github/workflows/build-apk.yml`**: Workflow automático para ejecutar `cargo check`, `cargo test`, compilar las librerías Rust de 32/64 bits y generar el APK instalable.
+En lugar de ser un grabador básico que delega todo a `MediaRecorder` en Java/Kotlin, VeloceRec separa la interfaz de la ingeniería multimedia:
+
+- **Control nativo en Rust (`1.100.1`, Edition `2024`)**: Rust gobierna el ciclo de captura, valida parámetros, **solicita los permisos a Kotlin vía JNI (`jni 0.22.5`)**, administra hilos en tiempo real y orquesta GPU + codificación + multiplexado.
+- **Renderizado GPU Zero-Copy (`OpenGL ES 3.0` con fallback automático a `OpenGL ES 2.0`)**: Recibe los fotogramas de `VirtualDisplay` a través de `ASurfaceTexture` (`API 28+`) y los dibuja sobre la superficie `ANativeWindow` de `AMediaCodec`, negociando contexto ES 3.0 (`GLSL 300 es` + VAO) y cayendo a ES 2.0 (`GLSL 100`) en GPUs antiguas.
+- **Codificación y Multiplexado Hardware (`AMediaCodec` + `AMediaMuxer`)**: Codifica vídeo `H.264 (AVC)` o `H.265 (HEVC)` y audio `AAC-LC` escribiendo directamente al descriptor MP4.
+- **Audio Nativo (`AAudio` + Mezclador PCM)**: Captura micrófono a baja latencia desde Rust (`AAudio`) y en Android 10+ (`API 29+`) permite mezclar audio interno del sistema mediante `AudioPlaybackCaptureConfiguration`.
+- **Interfaz Modular Jetpack Compose (`Kotlin 2.5.0`, `AGP 9.5.3`)**: Múltiples pantallas dedicadas (`Estudio`, `Biblioteca`, `Motor y Calidad`), popups de ajuste rápido, animaciones fluidas y cambio de tema Oscuro / Claro.
+
+## Limitaciones Reales de Android Frente a PC (Diseño Consciente)
+
+| Capacidad estilo PC | Realidad en Android | Cómo lo resuelve VeloceRec |
+| :--- | :--- | :--- |
+| Captura directa de framebuffer / escritorio | Prohibido sin root; exige `MediaProjection` y consentimiento explícito cada sesión | Rust solicita el permiso a Kotlin por JNI y recibe un `SurfaceTexture` conectado al `VirtualDisplay`. |
+| Mezcla ilimitada de dispositivos de audio | Audio interno solo existe desde Android 10 (`API 29+`) y algunas apps bloquean `ALLOW_CAPTURE_BY_NONE` | `minSdk` se mantiene en **Android 9 (API 28)** usando `AAudio` para micrófono y habilitando audio interno de forma condicional en `API 29+`. |
+| Acceso libre al sistema de archivos | Scoped Storage obligatorio desde Android 10+ | `RecordingsRepository` usa `MediaStore` (`IS_PENDING`) en API 29+ y almacenamiento legado + `MediaScannerConnection` en API 28. |
+| Procesos en segundo plano ilimitados | Android 14+ exige `foregroundServiceType` y `MediaProjection.Callback` | `ScreenCaptureService` declara `mediaProjection\|microphone`, notificación persistente y callbacks oficiales. |
+| GPU homogénea | Amplia fragmentación de drivers móviles (32 y 64 bits) | Carga dinámica de `libEGL.so`, negociación ES 3.0 -> ES 2.0 y compilación nativa para `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86`. |
+
+## Compilación y Descarga del APK
+
+El repositorio incluye un workflow automatizado en `.github/workflows/build-apk.yml` que:
+1. Verifica el código Rust en host (`cargo check`, `cargo test --lib`).
+2. Verifica el motor OpenGL ES y NDK en las 4 arquitecturas (`cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --platform 28 check`).
+3. Ejecuta `gradle assembleDebug` en `android/`, compilando automáticamente los `.so` nativos mediante la tarea `cargoNdkBuild` y publicando el APK instalable como artefacto.
+
+*(Nota del entorno: la raíz web `/src/App.tsx` mantiene únicamente un `Hello World` mínimo para compatibilidad con el entorno de desarrollo web).*

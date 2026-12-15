@@ -44,7 +44,7 @@ val cargoNdkBuild by tasks.registering(Exec::class) {
         "-t", "arm64-v8a",
         "-t", "x86",
         "-t", "x86_64",
-        "-p", "28",
+        "--platform", "28",
         "-o", jniLibsDir.absolutePath,
         "build"
     )
