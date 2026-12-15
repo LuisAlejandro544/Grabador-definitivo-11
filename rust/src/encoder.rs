@@ -48,7 +48,7 @@ impl SharedMuxer {
         let muxer = unsafe {
             ndk_sys::AMediaMuxer_new(
                 fd,
-                ndk_sys::OutputFormat::AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4,
+                ndk_sys::AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4,
             )
         };
         if muxer.is_null() {
@@ -74,7 +74,7 @@ impl SharedMuxer {
         let audio_ready = !self.expect_audio || self.audio_track >= 0;
         if video_ready && audio_ready {
             let status = unsafe { ndk_sys::AMediaMuxer_start(self.muxer) };
-            if status == ndk_sys::media_status_t::AMEDIA_OK {
+            if status == ndk_sys::AMEDIA_OK {
                 self.started = true;
                 info!("AMediaMuxer iniciado (video_track={}, audio_track={})", self.video_track, self.audio_track);
             } else {
@@ -122,7 +122,7 @@ impl SharedMuxer {
                 info as *const ndk_sys::AMediaCodecBufferInfo,
             )
         };
-        if status == ndk_sys::media_status_t::AMEDIA_OK {
+        if status == ndk_sys::AMEDIA_OK {
             self.bytes_written = self.bytes_written.saturating_add(info.size as u64);
         }
     }
@@ -247,7 +247,7 @@ fn run_recording_pipeline(
     let (video_codec, used_codec) = create_video_encoder(config)?;
     let mut input_window: *mut ndk_sys::ANativeWindow = std::ptr::null_mut();
     let win_status = unsafe { ndk_sys::AMediaCodec_createInputSurface(video_codec, &mut input_window) };
-    if win_status != ndk_sys::media_status_t::AMEDIA_OK || input_window.is_null() {
+    if win_status != ndk_sys::AMEDIA_OK || input_window.is_null() {
         unsafe { ndk_sys::AMediaCodec_delete(video_codec) };
         return Err(RecorderError::CodecError(format!(
             "AMediaCodec_createInputSurface falló: {:?}",
@@ -283,7 +283,7 @@ fn run_recording_pipeline(
 
     // 3. Arrancar AMediaCodec de vídeo
     let start_status = unsafe { ndk_sys::AMediaCodec_start(video_codec) };
-    if start_status != ndk_sys::media_status_t::AMEDIA_OK {
+    if start_status != ndk_sys::AMEDIA_OK {
         unsafe {
             let _ = ndk_sys::ASurfaceTexture_detachFromGLContext(surface_texture);
             ndk_sys::ANativeWindow_release(input_window);
@@ -433,12 +433,11 @@ fn run_recording_pipeline(
         let _ = h.join();
     }
 
+    drop(renderer);
     unsafe {
         let _ = ndk_sys::ASurfaceTexture_detachFromGLContext(surface_texture);
         let _ = ndk_sys::AMediaCodec_stop(video_codec);
         let _ = ndk_sys::AMediaCodec_delete(video_codec);
-        // Liberar ANativeWindow después de destruir el EGLSurface asociado en `renderer`
-        drop(renderer);
         ndk_sys::ANativeWindow_release(input_window);
     }
 
@@ -489,7 +488,7 @@ fn create_video_encoder(
         };
         unsafe { ndk_sys::AMediaFormat_delete(fmt) };
 
-        if status == ndk_sys::media_status_t::AMEDIA_OK {
+        if status == ndk_sys::AMEDIA_OK {
             info!(
                 "Encoder configurado: {} ({}x{} @ {}fps, {} bps)",
                 candidate.mime_type(),
@@ -594,7 +593,7 @@ fn run_aac_audio_loop(
     };
     unsafe { ndk_sys::AMediaFormat_delete(fmt) };
 
-    if status != ndk_sys::media_status_t::AMEDIA_OK {
+    if status != ndk_sys::AMEDIA_OK {
         unsafe { ndk_sys::AMediaCodec_delete(codec) };
         return Err(RecorderError::AudioError(format!(
             "AMediaCodec_configure (AAC) falló: {:?}",

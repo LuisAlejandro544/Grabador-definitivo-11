@@ -47,11 +47,16 @@ jobs:
         with:
           tool: cargo-ndk@4.1.2
 
-      - name: Verificar Rust (cargo check y tests unitarios)
+      - name: Verificar Rust en host (cargo check y tests unitarios)
         working-directory: rust
         run: |
           cargo check
           cargo test --lib
+
+      - name: Verificar motor OpenGL ES y NDK en Android (32 y 64 bits)
+        working-directory: rust
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -p 28 check
           cargo clean
 
       - name: Configurar Gradle 9.6.0

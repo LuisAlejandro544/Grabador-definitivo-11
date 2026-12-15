@@ -23,6 +23,7 @@ use std::sync::OnceLock;
 use jni::EnvUnowned;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JObject, JShortArray};
+use jni::strings::JNIString;
 use jni::sys::{jboolean, jint};
 use log::info;
 use parking_lot::Mutex;
@@ -87,6 +88,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
 
 /// Rust valida la configuración y le solicita a Kotlin permiso `MediaProjection` + audio.
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativeRequestStart<
     'caller,
 >(
@@ -114,8 +116,8 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
                 sample_rate,
                 codec_code,
                 audio_mode,
-                prefer_gles3 != 0,
-                force_gles2 != 0,
+                prefer_gles3,
+                force_gles2,
             );
 
             match cfg {
@@ -128,22 +130,22 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
                         valid.video_bitrate,
                         valid.audio_mode as i32,
                     ) {
-                        let msg = env.new_string(err.to_string())?;
+                        let msg = JNIString::new(err.to_string());
                         env.throw_new(
                             jni::jni_str!("java/lang/IllegalStateException"),
                             &msg,
                         )?;
-                        return Ok(0);
+                        return Ok(false);
                     }
-                    Ok(1)
+                    Ok(true)
                 }
                 Err(err) => {
-                    let msg = env.new_string(err.to_string())?;
+                    let msg = JNIString::new(err.to_string());
                     env.throw_new(
                         jni::jni_str!("java/lang/IllegalArgumentException"),
                         &msg,
                     )?;
-                    Ok(0)
+                    Ok(false)
                 }
             }
         })
@@ -183,14 +185,17 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
                 sample_rate,
                 codec_code,
                 audio_mode,
-                prefer_gles3 != 0,
-                force_gles2 != 0,
+                prefer_gles3,
+                force_gles2,
             ) {
                 Ok(c) => c,
                 Err(e) => {
-                    let msg = env.new_string(e.to_string())?;
-                    env.throw_new(jni::jni_str!("java/lang/IllegalArgumentException"), &msg)?;
-                    return Ok(0);
+                    let msg = JNIString::new(e.to_string());
+                    env.throw_new(
+                        jni::jni_str!("java/lang/IllegalArgumentException"),
+                        &msg,
+                    )?;
+                    return Ok(false);
                 }
             };
 
@@ -198,7 +203,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
             {
                 let mut guard = engine().lock();
                 if guard.session.is_some() {
-                    return Ok(0);
+                    return Ok(false);
                 }
                 let raw_env = env.get_raw();
                 let st_ptr = unsafe { encoder::extract_asurface_texture(raw_env, &surface_texture) };
@@ -206,12 +211,15 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
                 match encoder::ActiveSession::start(fd, st_ptr, valid, bridge) {
                     Ok(session) => {
                         guard.session = Some(session);
-                        Ok(1)
+                        Ok(true)
                     }
                     Err(err) => {
-                        let msg = env.new_string(err.to_string())?;
-                        env.throw_new(jni::jni_str!("java/lang/IllegalStateException"), &msg)?;
-                        Ok(0)
+                        let msg = JNIString::new(err.to_string());
+                        env.throw_new(
+                            jni::jni_str!("java/lang/IllegalStateException"),
+                            &msg,
+                        )?;
+                        Ok(false)
                     }
                 }
             }
@@ -219,7 +227,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
             #[cfg(not(target_os = "android"))]
             {
                 let _ = (fd, surface_texture, valid);
-                Ok(1)
+                Ok(true)
             }
         })
         .resolve::<ThrowRuntimeExAndDefault>()
@@ -242,7 +250,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
             }
             let len = length as usize;
             let mut buf = vec![0i16; len];
-            env.get_short_array_region(&samples, 0, &mut buf)?;
+            samples.get_region(env, 0, &mut buf)?;
 
             #[cfg(target_os = "android")]
             {
@@ -275,7 +283,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
         if let Some(ref session) = guard.session {
             session
                 .paused
-                .store(paused != 0, std::sync::atomic::Ordering::SeqCst);
+                .store(paused, std::sync::atomic::Ordering::SeqCst);
         }
     }
     #[cfg(not(target_os = "android"))]
