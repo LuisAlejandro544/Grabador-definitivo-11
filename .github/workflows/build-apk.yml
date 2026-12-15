@@ -25,7 +25,7 @@ jobs:
       - name: Instalar Android SDK y NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018'
+          packages: 'platforms;android-37.2 build-tools;37.0.0 ndk;27.2.12479018'
 
       - name: Exportar ANDROID_NDK_HOME
         run: |
@@ -38,9 +38,7 @@ jobs:
           toolchain: '1.100.1'
           targets: >-
             aarch64-linux-android,
-            armv7-linux-androideabi,
-            x86_64-linux-android,
-            i686-linux-android
+            armv7-linux-androideabi
 
       - name: Instalar cargo-ndk 4.1.2
         uses: taiki-e/install-action@v2
@@ -53,16 +51,16 @@ jobs:
           cargo check
           cargo test --lib
 
-      - name: Verificar motor OpenGL ES y NDK en Android (32 y 64 bits)
+      - name: Verificar motor OpenGL ES y NDK en Android (ARM 32 y 64 bits)
         working-directory: rust
         run: |
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --platform 28 check
+          cargo ndk -t arm64-v8a -t armeabi-v7a --platform 28 check
           cargo clean
 
-      - name: Configurar Gradle 9.6.0
+      - name: Configurar Gradle 9.9.4
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '9.6.0'
+          gradle-version: '9.9.4'
 
       - name: Compilar APK Debug con núcleo Rust integrado
         working-directory: android

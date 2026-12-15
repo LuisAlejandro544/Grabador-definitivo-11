@@ -1,5 +1,5 @@
 // Módulo :core:rustbridge — Compila automáticamente el núcleo Rust con `cargo-ndk`
-// para las arquitecturas de 32 bits (armeabi-v7a, x86) y 64 bits (arm64-v8a, x86_64)
+// para las arquitecturas móviles ARM de 32 bits (armeabi-v7a) y 64 bits (arm64-v8a)
 // e integra las librerías .so resultantes en el APK sin omitir ningún paso nativo.
 plugins {
     alias(libs.plugins.android.library)
@@ -10,19 +10,23 @@ val jniLibsDir = file("${projectDir}/src/main/jniLibs")
 
 android {
     namespace = "com.velocerec.core.rustbridge"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk = 28
 
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
     sourceSets {
         getByName("main") {
-            jniLibs.srcDirs(jniLibsDir)
+            jniLibs.directories.add(jniLibsDir.absolutePath)
         }
     }
 
@@ -32,9 +36,9 @@ android {
     }
 }
 
-val cargoNdkBuild by tasks.registering(Exec::class) {
+val cargoNdkBuild = tasks.register<Exec>("cargoNdkBuild") {
     group = "rust"
-    description = "Compila velocerec_core en Rust para 32 y 64 bits usando cargo-ndk"
+    description = "Compila velocerec_core en Rust para ARM 32 y 64 bits usando cargo-ndk"
     workingDir = rustProjectDir
 
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
@@ -42,8 +46,6 @@ val cargoNdkBuild by tasks.registering(Exec::class) {
         "cargo", "ndk",
         "-t", "armeabi-v7a",
         "-t", "arm64-v8a",
-        "-t", "x86",
-        "-t", "x86_64",
         "--platform", "28",
         "-o", jniLibsDir.absolutePath,
         "build"

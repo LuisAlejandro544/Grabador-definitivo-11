@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "com.velocerec.core.ui"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk = 28

@@ -6,10 +6,10 @@ Este repositorio combina un núcleo nativo en **Rust** (`rust/`), una aplicació
 .
 ├── .github/
 │   └── workflows/
-│       └── build-apk.yml              # CI: verifica Rust (host + 4 ABIs Android) y compila el APK
+│       └── build-apk.yml              # CI: verifica Rust (host + ABIs ARM Android) y compila el APK
 │
 ├── rust/                              # Motor nativo de grabación (Rust 1.100.1, Edition 2024)
-│   ├── rust-toolchain.toml            # Fija Rust 1.100.1 y los 4 targets Android (32/64 bits)
+│   ├── rust-toolchain.toml            # Fija Rust 1.100.1 y los targets móviles ARM (32/64 bits)
 │   ├── Cargo.toml                     # Dependencias mínimas MIT/Apache-2.0
 │   ├── build.rs                       # Enlaza librerías NDK (-landroid, -lmediandk, -laaudio, -lEGL, -lGLESv2)
 │   └── src/
@@ -20,7 +20,7 @@ Este repositorio combina un núcleo nativo en **Rust** (`rust/`), una aplicació
 │       ├── encoder.rs                 # Codificador hardware AMediaCodec (H.264/HEVC + AAC) y AMediaMuxer MP4
 │       └── audio.rs                   # Captura AAudio de micrófono + cola/mezclador PCM 16-bit + tests
 │
-├── android/                           # Aplicación Android modular (Gradle 9.6.0, AGP 9.5.3, Kotlin 2.5.0)
+├── android/                           # Aplicación Android modular (Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0)
 │   ├── gradle/
 │   │   ├── libs.versions.toml         # Catálogo central de versiones 2026
 │   │   └── wrapper/gradle-wrapper.properties
@@ -38,7 +38,7 @@ Este repositorio combina un núcleo nativo en **Rust** (`rust/`), una aplicació
 │   │   └── settings/                  # Pantalla Motor y Calidad (bitrate, FPS, códec, audio, OpenGL ES, tema)
 │   │
 │   └── app/                           # Módulo ejecutable :app
-│       ├── build.gradle.kts           # minSdk 28 (Android 9), targetSdk/compileSdk 36, 4 ABIs
+│       ├── build.gradle.kts           # minSdk 28 (Android 9), compileSdk 37.2, targetSdk 36, ARM 32/64 bits
 │       └── src/main/
 │           ├── AndroidManifest.xml    # Permisos y ForegroundService (mediaProjection|microphone)
 │           └── java/com/velocerec/studio/

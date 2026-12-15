@@ -6,7 +6,7 @@ Si eres un modelo o agente de programación retomando **VeloceRec Studio**, lee 
 2. **Dónde está cada cosa**:
    - Motor nativo en Rust: `/rust/src/` (`lib.rs`, `bridge.rs`, `gl_renderer.rs`, `encoder.rs`, `audio.rs`, `config.rs`).
    - App Android modular: `/android/` (`app`, `core/*`, `feature/*`).
-   - Integración Gradle -> Rust: `/android/core/rustbridge/build.gradle.kts` (ejecuta `cargo ndk --platform 28 build` para las 4 ABIs).
+   - Integración Gradle -> Rust: `/android/core/rustbridge/build.gradle.kts` (ejecuta `cargo ndk --platform 28 build` para `armeabi-v7a` y `arm64-v8a` con `compileSdk 37.2`).
    - Pipeline de compilación en la nube: `/.github/workflows/build-apk.yml`.
    - Cascarón web mínimo del entorno: `/src/App.tsx` (debe seguir siendo solo `Hello World`).
 3. **Trampas comunes ya resueltas (no reintroducir)**:

@@ -8,7 +8,7 @@ Este proyecto está diseñado como un grabador móvil de alta complejidad (aspir
 - **Documentación dentro del código**: Cada archivo `.rs` y `.kt` debe conservar un comentario de cabecera explicando qué lógica y responsabilidad contiene.
 
 ## 2. Reglas de Rust y NDK
-- **Soporte obligatorio de 32 y 64 bits**: Usar `usize`/`isize` para `size_t`/`ssize_t` en FFI (`ndk_sys`). No asumir punteros de 64 bits. Compilar siempre para `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
+- **Soporte obligatorio ARM de 32 y 64 bits (sin arquitecturas de PC)**: Usar `usize`/`isize` para `size_t`/`ssize_t` en FFI (`ndk_sys`). No asumir punteros de 64 bits. Compilar siempre para `armeabi-v7a` y `arm64-v8a` (excluir `x86` y `x86_64`).
 - **OpenGL ES 3.0 con fallback a 2.0**: Cualquier mejora gráfica en `gl_renderer.rs` debe mantener dos rutas de shaders (`#version 300 es` con VAO y `#version 100` sin VAO) para no romper GPUs ES 2.0.
 - **Licencias**: No introducir dependencias con licencias copyleft (GPL/AGPL/LGPL) ni licencias que obliguen a abrir el código del proyecto.
 - **Cargo y CI**: Al no existir toolchain Android/Rust en el sandbox web, usar `cargo check`, `cargo test --lib`, `cargo ndk --platform 28 check` y `cargo clean` en `.github/workflows/build-apk.yml`.

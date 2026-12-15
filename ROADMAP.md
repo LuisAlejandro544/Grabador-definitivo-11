@@ -8,7 +8,7 @@ El objetivo a largo plazo de **VeloceRec Studio** es acercar la experiencia, fle
 - [x] Codificador hardware `AMediaCodec` (`H.264 AVC` / `H.265 HEVC`) + multiplexador `AMediaMuxer` (`MP4`).
 - [x] Captura nativa de micrófono con `AAudio` + mezclador PCM saturante para audio interno (`Android 10+`).
 - [x] App Android modular (`:app`, `:core:*`, `:feature:*`) con Kotlin `2.5.0`, AGP `9.5.3`, Compose Material 3, navegación multi-pantalla y tema Oscuro/Claro.
-- [x] Soporte multi-arquitectura de 32 y 64 bits (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`) y CI en GitHub Actions.
+- [x] Soporte multi-arquitectura móvil ARM de 32 y 64 bits (`armeabi-v7a`, `arm64-v8a`, excluyendo arquitecturas de PC) y CI en GitHub Actions.
 
 ## Fase 2 — Composición Visual Estilo PC sobre OpenGL ES (Próxima)
 - [ ] **Overlays en GPU (Shaders ES 3.0/2.0)**: Inyección de marca de agua, cámara frontal PiP (Picture-in-Picture) o superposición de FPS reales directamente en el shader fragment sin copias a CPU.

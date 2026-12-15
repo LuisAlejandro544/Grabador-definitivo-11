@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "com.velocerec.studio"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.velocerec.studio"
@@ -16,7 +20,7 @@ android {
         versionName = "1.0.0"
 
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 

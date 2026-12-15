@@ -20,13 +20,13 @@ En lugar de ser un grabador básico que delega todo a `MediaRecorder` en Java/Ko
 | Mezcla ilimitada de dispositivos de audio | Audio interno solo existe desde Android 10 (`API 29+`) y algunas apps bloquean `ALLOW_CAPTURE_BY_NONE` | `minSdk` se mantiene en **Android 9 (API 28)** usando `AAudio` para micrófono y habilitando audio interno de forma condicional en `API 29+`. |
 | Acceso libre al sistema de archivos | Scoped Storage obligatorio desde Android 10+ | `RecordingsRepository` usa `MediaStore` (`IS_PENDING`) en API 29+ y almacenamiento legado + `MediaScannerConnection` en API 28. |
 | Procesos en segundo plano ilimitados | Android 14+ exige `foregroundServiceType` y `MediaProjection.Callback` | `ScreenCaptureService` declara `mediaProjection\|microphone`, notificación persistente y callbacks oficiales. |
-| GPU homogénea | Amplia fragmentación de drivers móviles (32 y 64 bits) | Carga dinámica de `libEGL.so`, negociación ES 3.0 -> ES 2.0 y compilación nativa para `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86`. |
+| GPU homogénea | Amplia fragmentación de drivers móviles (32 y 64 bits) | Carga dinámica de `libEGL.so`, negociación ES 3.0 -> ES 2.0 y compilación nativa para `arm64-v8a` y `armeabi-v7a` (solo móviles ARM, sin arquitecturas de PC). |
 
 ## Compilación y Descarga del APK
 
 El repositorio incluye un workflow automatizado en `.github/workflows/build-apk.yml` que:
 1. Verifica el código Rust en host (`cargo check`, `cargo test --lib`).
-2. Verifica el motor OpenGL ES y NDK en las 4 arquitecturas (`cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --platform 28 check`).
+2. Verifica el motor OpenGL ES y NDK en arquitecturas ARM móviles (`cargo ndk -t arm64-v8a -t armeabi-v7a --platform 28 check`).
 3. Ejecuta `gradle assembleDebug` en `android/`, compilando automáticamente los `.so` nativos mediante la tarea `cargoNdkBuild` y publicando el APK instalable como artefacto.
 
 *(Nota del entorno: la raíz web `/src/App.tsx` mantiene únicamente un `Hello World` mínimo para compatibilidad con el entorno de desarrollo web).*

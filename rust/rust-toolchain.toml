@@ -1,11 +1,9 @@
 # Toolchain oficial de Rust en su última versión estable (1.100.1)
-# Incluye los targets de 32 bits y 64 bits para Android (ARM y x86).
+# Incluye exclusivamente los targets móviles ARM de 32 bits y 64 bits (sin arquitecturas de PC).
 [toolchain]
 channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 targets = [
     "aarch64-linux-android",
     "armv7-linux-androideabi",
-    "x86_64-linux-android",
-    "i686-linux-android",
 ]

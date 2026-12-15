@@ -28,9 +28,11 @@
   - Los arrays primitivos usan métodos propios (`samples.get_region(env, 0, &mut buf)`).
 - **`cargo-ndk 4.1.2`**:
   - El nivel de API Android se pasa con `--platform 28` (o `-P 28`), **nunca** `-p 28` (`-p` pertenece a `--package` de Cargo).
-- **Android Gradle Plugin `9.5.3` + Gradle `9.6.0` + Kotlin `2.5.0`**:
+- **Android Gradle Plugin `9.5.3` + Gradle `9.9.4` + Kotlin `2.5.0`**:
   - AGP 9.x trae Kotlin integrado: **no** aplicar `org.jetbrains.kotlin.android` en módulos Android.
   - En `/android/build.gradle.kts` se declara `alias(libs.plugins.kotlin.jvm) apply false` para alinear el compilador Kotlin integrado a `2.5.0` junto a `org.jetbrains.kotlin.plugin.compose`.
+  - Compose BOM `2026.12.00` requiere `compileSdk { version = release(37) { minorApiLevel = 2 } }` en todos los módulos (`platforms;android-37.2`).
+  - Solo se empaquetan ABIs móviles ARM (`armeabi-v7a` y `arm64-v8a`); no incluir `x86` ni `x86_64`.
 
 ## 4. Limitaciones de Android a Recordar Antes de Añadir Funciones
 - **API 28 (Android 9)**: Soporta `ASurfaceTexture`, `AAudio` y `AMediaCodec_createInputSurface`, pero **no** soporta `AudioPlaybackCaptureConfiguration` ni `MediaStore.IS_PENDING`. Cualquier funcionalidad nueva de API 29+ debe protegerse con `Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q`.

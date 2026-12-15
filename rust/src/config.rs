@@ -122,7 +122,7 @@ pub struct RecordingConfig {
 
 impl RecordingConfig {
     /// Construye y valida la configuración, alineando dimensiones a múltiplos de 16
-    /// para máxima compatibilidad con codificadores hardware en chips ARM/x86 de 32 y 64 bits.
+    /// para máxima compatibilidad con codificadores hardware en chips ARM de 32 y 64 bits.
     #[allow(clippy::too_many_arguments)]
     pub fn validated(
         raw_width: i32,
