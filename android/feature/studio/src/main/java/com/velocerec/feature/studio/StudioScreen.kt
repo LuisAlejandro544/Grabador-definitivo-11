@@ -1,5 +1,6 @@
 package com.velocerec.feature.studio
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -89,6 +90,7 @@ fun StudioScreen(
     telemetry: EngineTelemetry,
     countdownValue: Int,
     recordingsCount: Int,
+    screenSize: Pair<Int, Int> = 1080 to 2400,
     onPrimaryRecordClick: () -> Unit,
     onPauseResumeClick: () -> Unit,
     onUpdateConfig: ((RecorderConfig) -> RecorderConfig) -> Unit,
@@ -271,11 +273,15 @@ fun StudioScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val (resolvedW, resolvedH) = config.resolution.resolveForScreen(
+                screenSize.first,
+                screenSize.second
+            )
             QuickTileCard(
                 icon = Icons.Rounded.AspectRatio,
                 title = "Resolución",
                 value = config.resolution.shortLabel,
-                subtitle = "${config.resolution.width}x${config.resolution.height}",
+                subtitle = "${resolvedW}x${resolvedH}",
                 accent = ext.telemetryCyan,
                 enabled = !isActiveSession,
                 onClick = { activePopup = QuickPopupType.RESOLUTION },
@@ -301,7 +307,7 @@ fun StudioScreen(
                 icon = Icons.Rounded.Mic,
                 title = "Audio",
                 value = when (config.audioSource) {
-                    AudioSourceOption.MUTED -> "Silencio"
+                    AudioSourceOption.MUTED -> "Mudo"
                     AudioSourceOption.MICROPHONE -> "Micrófono"
                     AudioSourceOption.INTERNAL -> "Interno"
                     AudioSourceOption.BOTH -> "Mixto"
@@ -388,9 +394,13 @@ fun StudioScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
+                                    val (pw, ph) = preset.resolveForScreen(
+                                        screenSize.first,
+                                        screenSize.second
+                                    )
                                     Text(preset.label, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "${preset.width} x ${preset.height}",
+                                        "$pw x $ph",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -448,17 +458,20 @@ fun StudioScreen(
         }
 
         QuickPopupType.AUDIO -> {
+            val supportsInternal = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
             AlertDialog(
                 onDismissRequest = { activePopup = QuickPopupType.NONE },
                 title = { Text("Fuente de audio") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AudioSourceOption.entries.forEach { src ->
+                            val isSupported = supportsInternal ||
+                                (src != AudioSourceOption.INTERNAL && src != AudioSourceOption.BOTH)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
+                                    .clickable(enabled = isSupported) {
                                         onUpdateConfig { it.copy(audioSource = src) }
                                         activePopup = QuickPopupType.NONE
                                     }
@@ -467,16 +480,31 @@ fun StudioScreen(
                             ) {
                                 RadioButton(
                                     selected = config.audioSource == src,
+                                    enabled = isSupported,
                                     onClick = {
-                                        onUpdateConfig { it.copy(audioSource = src) }
-                                        activePopup = QuickPopupType.NONE
+                                        if (isSupported) {
+                                            onUpdateConfig { it.copy(audioSource = src) }
+                                            activePopup = QuickPopupType.NONE
+                                        }
                                     }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
-                                    Text(src.displayName, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        src.description,
+                                        text = src.displayName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = if (isSupported) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        }
+                                    )
+                                    Text(
+                                        text = if (isSupported) {
+                                            src.description
+                                        } else {
+                                            "Requiere Android 10 (API 29) o superior"
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

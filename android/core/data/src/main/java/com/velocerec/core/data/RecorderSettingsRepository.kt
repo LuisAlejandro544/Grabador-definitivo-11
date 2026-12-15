@@ -51,7 +51,7 @@ class RecorderSettingsRepository(private val context: Context) {
         RecorderConfig(
             resolution = prefs[Keys.RESOLUTION]
                 ?.let { runCatching { ResolutionPreset.valueOf(it) }.getOrNull() }
-                ?: ResolutionPreset.FHD_1080P,
+                ?: ResolutionPreset.NATIVE,
             fps = prefs[Keys.FPS] ?: 60,
             videoBitrateMbps = prefs[Keys.VIDEO_BITRATE_MBPS] ?: 12,
             audioBitrateKbps = prefs[Keys.AUDIO_BITRATE_KBPS] ?: 192,
@@ -77,7 +77,7 @@ class RecorderSettingsRepository(private val context: Context) {
             val current = RecorderConfig(
                 resolution = prefs[Keys.RESOLUTION]
                     ?.let { runCatching { ResolutionPreset.valueOf(it) }.getOrNull() }
-                    ?: ResolutionPreset.FHD_1080P,
+                    ?: ResolutionPreset.NATIVE,
                 fps = prefs[Keys.FPS] ?: 60,
                 videoBitrateMbps = prefs[Keys.VIDEO_BITRATE_MBPS] ?: 12,
                 audioBitrateKbps = prefs[Keys.AUDIO_BITRATE_KBPS] ?: 192,

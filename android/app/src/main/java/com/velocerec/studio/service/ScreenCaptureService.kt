@@ -25,6 +25,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Surface
 import androidx.core.app.NotificationCompat
+import com.velocerec.core.data.DisplayResolutionResolver
 import com.velocerec.core.data.OutputTarget
 import com.velocerec.core.data.RecorderSettingsRepository
 import com.velocerec.core.data.RecordingsRepository
@@ -86,10 +87,20 @@ class ScreenCaptureService : Service() {
                 }
 
                 if (resultCode == Activity.RESULT_OK && data != null) {
-                    startAsForeground(includeMicType = true)
+                    val includeMicType = intent.getBooleanExtra(EXTRA_INCLUDE_MIC_TYPE, false)
+                    startAsForeground(includeMicType = includeMicType)
                     serviceScope.launch {
-                        val config = settingsRepo.configFlow.first()
-                        beginCaptureSession(resultCode, data, config)
+                        val rawConfig = settingsRepo.configFlow.first()
+                        val effectiveConfig = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                            when (rawConfig.audioSource) {
+                                AudioSourceOption.INTERNAL -> rawConfig.copy(audioSource = AudioSourceOption.MUTED)
+                                AudioSourceOption.BOTH -> rawConfig.copy(audioSource = AudioSourceOption.MICROPHONE)
+                                else -> rawConfig
+                            }
+                        } else {
+                            rawConfig
+                        }
+                        beginCaptureSession(resultCode, data, effectiveConfig)
                     }
                 } else {
                     stopSelf()
@@ -152,9 +163,15 @@ class ScreenCaptureService : Service() {
         outputTarget = target
         val detachedFd = target.pfd.detachFd()
 
+        // Calcular resolución nativa exacta según relación de aspecto y orientación actual de pantalla
+        val (captureW, captureH) = DisplayResolutionResolver.resolveCaptureSize(
+            this@ScreenCaptureService,
+            config.resolution
+        )
+
         // SurfaceTexture(false) nace sin contexto EGL ligado; Rust lo adjunta a OpenGL ES 3.0/2.0
         val st = SurfaceTexture(false).apply {
-            setDefaultBufferSize(config.resolution.width, config.resolution.height)
+            setDefaultBufferSize(captureW, captureH)
         }
         val surface = Surface(st)
         surfaceTexture = st
@@ -163,8 +180,8 @@ class ScreenCaptureService : Service() {
         val densityDpi = resources.displayMetrics.densityDpi
         virtualDisplay = projection.createVirtualDisplay(
             "VeloceRecDisplay",
-            config.resolution.width,
-            config.resolution.height,
+            captureW,
+            captureH,
             densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             surface,
@@ -172,22 +189,26 @@ class ScreenCaptureService : Service() {
             Handler(Looper.getMainLooper())
         )
 
-        val started = RustNativeBridge.startNativePipeline(
-            fd = detachedFd,
-            surfaceTexture = st,
-            config = config
-        )
-
-        if (!started) {
-            withContext(Dispatchers.Main) { stopCaptureSession() }
-            return@withContext
-        }
-
+        // Iniciar captura de audio interno justo antes/en paralelo al arranque del pipeline Rust
+        // para reducir latencia inicial y mantener sincronía desde el primer frame.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             (config.audioSource == AudioSourceOption.INTERNAL ||
                 config.audioSource == AudioSourceOption.BOTH)
         ) {
             launchInternalAudioCapture(projection, config.audioSampleRate)
+        }
+
+        val started = RustNativeBridge.startNativePipeline(
+            fd = detachedFd,
+            surfaceTexture = st,
+            config = config,
+            captureWidth = captureW,
+            captureHeight = captureH
+        )
+
+        if (!started) {
+            withContext(Dispatchers.Main) { stopCaptureSession() }
+            return@withContext
         }
     }
 
@@ -212,11 +233,11 @@ class ScreenCaptureService : Service() {
                 sampleRate,
                 AudioFormat.CHANNEL_IN_STEREO,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(4096)
+            ).coerceAtLeast(2048)
 
             val recorder = AudioRecord.Builder()
                 .setAudioFormat(format)
-                .setBufferSizeInBytes(minBuf * 2)
+                .setBufferSizeInBytes(minBuf)
                 .setAudioPlaybackCaptureConfig(captureConfig)
                 .build()
 
@@ -225,7 +246,8 @@ class ScreenCaptureService : Service() {
                 return@launch
             }
 
-            val chunk = ShortArray(2048)
+            // Bloques de 1024 shorts (~10.6 ms estéreo @ 48 kHz) para baja latencia
+            val chunk = ShortArray(1024)
             recorder.startRecording()
             try {
                 while (isActive) {
@@ -339,5 +361,6 @@ class ScreenCaptureService : Service() {
 
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_PROJECTION_DATA = "extra_projection_data"
+        const val EXTRA_INCLUDE_MIC_TYPE = "extra_include_mic_type"
     }
 }

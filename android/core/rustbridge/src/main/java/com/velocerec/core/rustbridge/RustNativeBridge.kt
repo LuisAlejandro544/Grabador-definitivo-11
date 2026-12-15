@@ -97,11 +97,15 @@ object RustNativeBridge : RustRecorderCallback {
     /**
      * Solicita a Rust validar la configuración y disparar la petición de permiso hacia Kotlin.
      */
-    fun requestStartFromRust(config: RecorderConfig): Boolean {
+    fun requestStartFromRust(
+        config: RecorderConfig,
+        captureWidth: Int,
+        captureHeight: Int
+    ): Boolean {
         ensureInitialized()
         return nativeRequestStart(
-            width = config.resolution.width,
-            height = config.resolution.height,
+            width = captureWidth,
+            height = captureHeight,
             fps = config.fps,
             videoBitrate = config.videoBitrateMbps * 1_000_000,
             audioBitrate = config.audioBitrateKbps * 1_000,
@@ -119,14 +123,16 @@ object RustNativeBridge : RustRecorderCallback {
     fun startNativePipeline(
         fd: Int,
         surfaceTexture: SurfaceTexture,
-        config: RecorderConfig
+        config: RecorderConfig,
+        captureWidth: Int,
+        captureHeight: Int
     ): Boolean {
         ensureInitialized()
         return nativeBeginPipeline(
             fd = fd,
             surfaceTexture = surfaceTexture,
-            width = config.resolution.width,
-            height = config.resolution.height,
+            width = captureWidth,
+            height = captureHeight,
             fps = config.fps,
             videoBitrate = config.videoBitrateMbps * 1_000_000,
             audioBitrate = config.audioBitrateKbps * 1_000,

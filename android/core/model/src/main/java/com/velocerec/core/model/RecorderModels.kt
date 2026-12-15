@@ -16,10 +16,39 @@ enum class ResolutionPreset(
     val width: Int,
     val height: Int
 ) {
+    NATIVE("Nativa (Pantalla real)", "Nativa", 0, 0),
     SD_480P("480p Ligero", "480p", 480, 854),
     HD_720P("720p HD Fluido", "720p", 720, 1280),
     FHD_1080P("1080p Full HD", "1080p", 1080, 1920),
-    QHD_1440P("1440p Ultra", "2K", 1440, 2560)
+    QHD_1440P("1440p Ultra", "2K", 1440, 2560);
+
+    /**
+     * Calcula el tamaño real de captura respetando la proporción exacta y orientación
+     * física de la pantalla del dispositivo para eliminar bandas negras alrededor.
+     */
+    fun resolveForScreen(screenWidth: Int, screenHeight: Int): Pair<Int, Int> {
+        val safeW = screenWidth.coerceAtLeast(256)
+        val safeH = screenHeight.coerceAtLeast(256)
+        val shortSide = minOf(safeW, safeH)
+        val longSide = maxOf(safeW, safeH)
+        val isLandscape = safeW > safeH
+
+        val targetShort = if (this == NATIVE) {
+            shortSide
+        } else {
+            minOf(width, shortSide)
+        }
+        val rawLong = ((targetShort.toLong() * longSide.toLong()) / shortSide.toLong()).toInt()
+
+        val alignedShort = ((targetShort / 2) * 2).coerceAtLeast(256)
+        val alignedLong = ((rawLong / 2) * 2).coerceAtLeast(256)
+
+        return if (isLandscape) {
+            alignedLong to alignedShort
+        } else {
+            alignedShort to alignedLong
+        }
+    }
 }
 
 enum class VideoCodecOption(val code: Int, val displayName: String, val badge: String) {
@@ -32,10 +61,10 @@ enum class AudioSourceOption(
     val displayName: String,
     val description: String
 ) {
-    MUTED(0, "Sin audio", "Solo vídeo de pantalla sin pistas de sonido"),
-    MICROPHONE(1, "Micrófono (AAudio)", "Captura de voz directa desde Rust AAudio"),
-    INTERNAL(2, "Audio Interno (Android 10+)", "Sonido del sistema y juegos sin ruido externo"),
-    BOTH(3, "Interno + Micrófono", "Mezcla simultánea en el mezclador nativo de Rust")
+    MUTED(0, "Mudo (Sin audio)", "Solo vídeo de pantalla sin pistas de sonido"),
+    MICROPHONE(1, "Solo Micrófono (AAudio)", "Captura de voz directa desde Rust AAudio"),
+    INTERNAL(2, "Solo Audio Interno (Android 10+)", "Sonido del sistema y juegos sin ruido externo"),
+    BOTH(3, "Micrófono + Audio Interno", "Mezcla simultánea en el mezclador nativo de Rust")
 }
 
 enum class ThemePreference(val displayName: String) {
@@ -54,7 +83,7 @@ enum class RecorderStatus {
 }
 
 data class RecorderConfig(
-    val resolution: ResolutionPreset = ResolutionPreset.FHD_1080P,
+    val resolution: ResolutionPreset = ResolutionPreset.NATIVE,
     val fps: Int = 60,
     val videoBitrateMbps: Int = 12,
     val audioBitrateKbps: Int = 192,

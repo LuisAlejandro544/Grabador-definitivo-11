@@ -1,5 +1,6 @@
 package com.velocerec.feature.settings
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,6 +68,7 @@ private enum class SettingsPopup {
 fun SettingsScreen(
     config: RecorderConfig,
     isRecordingActive: Boolean,
+    screenSize: Pair<Int, Int> = 1080 to 2400,
     onUpdateConfig: ((RecorderConfig) -> RecorderConfig) -> Unit,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier
@@ -112,9 +114,13 @@ fun SettingsScreen(
         SectionTitle(icon = Icons.Rounded.Videocam, title = "Vídeo y Codificación Hardware")
         StudioCard {
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                val (resolvedW, resolvedH) = config.resolution.resolveForScreen(
+                    screenSize.first,
+                    screenSize.second
+                )
                 SettingChoiceRow(
                     title = "Resolución de captura",
-                    value = "${config.resolution.label} (${config.resolution.width}x${config.resolution.height})",
+                    value = "${config.resolution.label} (${resolvedW}x${resolvedH})",
                     enabled = !isRecordingActive,
                     onClick = { popup = SettingsPopup.RESOLUTION }
                 )
@@ -255,7 +261,10 @@ fun SettingsScreen(
             title = "Resolución de vídeo",
             options = ResolutionPreset.entries,
             selected = config.resolution,
-            labelOf = { "${it.label} (${it.width}x${it.height})" },
+            labelOf = { preset ->
+                val (pw, ph) = preset.resolveForScreen(screenSize.first, screenSize.second)
+                "${preset.label} (${pw}x${ph})"
+            },
             onSelect = { chosen ->
                 onUpdateConfig { it.copy(resolution = chosen) }
                 popup = SettingsPopup.NONE
@@ -287,17 +296,69 @@ fun SettingsScreen(
             onDismiss = { popup = SettingsPopup.NONE }
         )
 
-        SettingsPopup.AUDIO_SOURCE -> OptionListDialog(
-            title = "Fuente de audio",
-            options = AudioSourceOption.entries,
-            selected = config.audioSource,
-            labelOf = { it.displayName },
-            onSelect = { chosen ->
-                onUpdateConfig { it.copy(audioSource = chosen) }
-                popup = SettingsPopup.NONE
-            },
-            onDismiss = { popup = SettingsPopup.NONE }
-        )
+        SettingsPopup.AUDIO_SOURCE -> {
+            val supportsInternal = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            AlertDialog(
+                onDismissRequest = { popup = SettingsPopup.NONE },
+                title = { Text("Fuente de audio") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AudioSourceOption.entries.forEach { option ->
+                            val isSupported = supportsInternal ||
+                                (option != AudioSourceOption.INTERNAL && option != AudioSourceOption.BOTH)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = isSupported) {
+                                        onUpdateConfig { it.copy(audioSource = option) }
+                                        popup = SettingsPopup.NONE
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = option == config.audioSource,
+                                    enabled = isSupported,
+                                    onClick = {
+                                        if (isSupported) {
+                                            onUpdateConfig { it.copy(audioSource = option) }
+                                            popup = SettingsPopup.NONE
+                                        }
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = option.displayName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = if (isSupported) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        }
+                                    )
+                                    Text(
+                                        text = if (isSupported) {
+                                            option.description
+                                        } else {
+                                            "Requiere Android 10 (API 29) o superior"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { popup = SettingsPopup.NONE }) {
+                        Text("Cerrar")
+                    }
+                }
+            )
+        }
 
         SettingsPopup.AUDIO_BITRATE -> OptionListDialog(
             title = "Calidad de audio AAC",

@@ -121,8 +121,8 @@ pub struct RecordingConfig {
 }
 
 impl RecordingConfig {
-    /// Construye y valida la configuración, alineando dimensiones a múltiplos de 16
-    /// para máxima compatibilidad con codificadores hardware en chips ARM de 32 y 64 bits.
+    /// Construye y valida la configuración, alineando dimensiones a múltiplos pares (`align_to_2`)
+    /// para conservar exactamente la resolución nativa de pantalla sin bandas negras.
     #[allow(clippy::too_many_arguments)]
     pub fn validated(
         raw_width: i32,
@@ -143,8 +143,8 @@ impl RecordingConfig {
             )));
         }
 
-        let width = align_to_16(raw_width).max(256);
-        let height = align_to_16(raw_height).max(256);
+        let width = align_to_2(raw_width).max(256);
+        let height = align_to_2(raw_height).max(256);
         let fps = raw_fps.clamp(15, 120);
         let video_bitrate = raw_video_bitrate.clamp(1_000_000, 60_000_000);
         let audio_bitrate = raw_audio_bitrate.clamp(64_000, 320_000);
@@ -186,7 +186,12 @@ pub struct LiveTelemetry {
     pub active_codec: String,
 }
 
-/// Alinea una dimensión al múltiplo de 16 más cercano hacia abajo.
+/// Alinea una dimensión al múltiplo par más cercano hacia abajo (requisito YUV/H.264/HEVC).
+pub fn align_to_2(value: i32) -> i32 {
+    (value / 2) * 2
+}
+
+/// Alinea una dimensión al múltiplo de 16 más cercano hacia abajo (fallback legacy).
 pub fn align_to_16(value: i32) -> i32 {
     (value / 16) * 16
 }
@@ -206,14 +211,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn aligns_dimensions_to_multiple_of_16() {
+    fn preserves_native_even_dimensions_and_supports_align16_fallback() {
+        assert_eq!(align_to_2(1080), 1080);
+        assert_eq!(align_to_2(2400), 2400);
+        assert_eq!(align_to_2(1081), 1080);
         assert_eq!(align_to_16(1080), 1072);
         assert_eq!(align_to_16(1920), 1920);
-        assert_eq!(align_to_16(720), 720);
     }
 
     #[test]
-    fn validates_and_clamps_recording_config() {
+    fn validates_and_preserves_native_aspect_resolution() {
         let cfg = RecordingConfig::validated(
             1080,
             2400,
@@ -228,7 +235,7 @@ mod tests {
         )
         .expect("la configuración válida debe aceptarse");
 
-        assert_eq!(cfg.width, 1072);
+        assert_eq!(cfg.width, 1080);
         assert_eq!(cfg.height, 2400);
         assert_eq!(cfg.fps, 60);
         assert_eq!(cfg.codec, VideoCodec::H264);

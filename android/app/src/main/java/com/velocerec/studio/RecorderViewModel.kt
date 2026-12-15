@@ -2,10 +2,13 @@ package com.velocerec.studio
 
 import android.app.Application
 import android.content.Intent
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.velocerec.core.data.DisplayResolutionResolver
 import com.velocerec.core.data.RecorderSettingsRepository
 import com.velocerec.core.data.RecordingsRepository
+import com.velocerec.core.model.AudioSourceOption
 import com.velocerec.core.model.EngineTelemetry
 import com.velocerec.core.model.RecorderConfig
 import com.velocerec.core.model.RecorderStatus
@@ -33,10 +36,17 @@ import kotlinx.coroutines.launch
  * Lógica contenida aquí:
  * - Conecta la UI Compose con el puente JNI de Rust (`RustNativeBridge`),
  *   el repositorio DataStore de ajustes y el repositorio MediaStore de grabaciones.
- * - Ejecuta la cuenta regresiva en corrutina y luego invoca `RustNativeBridge.requestStartFromRust`
- *   para que **Rust solicite el permiso** a Kotlin mediante `permissionRequests`.
+ * - Al pulsar Grabar, primero invoca `RustNativeBridge.requestStartFromRust` para que **Rust
+ *   solicite el permiso de Android** al usuario; solo si el usuario acepta se ejecuta la
+ *   cuenta regresiva y luego se arranca `ScreenCaptureService`.
  * - Mantiene la telemetría en vivo, lista de grabaciones y alternador rápido de tema Claro/Oscuro.
  */
+data class LaunchCaptureRequest(
+    val resultCode: Int,
+    val projectionData: Intent,
+    val includeMicType: Boolean
+)
+
 class RecorderViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepo = RecorderSettingsRepository(application)
@@ -59,6 +69,9 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
 
     private val _rustPermissionRequests = MutableSharedFlow<PermissionRequestEvent>(extraBufferCapacity = 4)
     val rustPermissionRequests: SharedFlow<PermissionRequestEvent> = _rustPermissionRequests.asSharedFlow()
+
+    private val _launchCaptureRequests = MutableSharedFlow<LaunchCaptureRequest>(extraBufferCapacity = 2)
+    val launchCaptureRequests: SharedFlow<LaunchCaptureRequest> = _launchCaptureRequests.asSharedFlow()
 
     private var countdownJob: Job? = null
 
@@ -117,16 +130,53 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
     fun onPrimaryRecordButtonClick() {
         val status = _telemetry.value.status
         when (status) {
-            RecorderStatus.IDLE -> startCountdownAndAskRust()
+            RecorderStatus.IDLE -> requestPermissionFromRustFirst()
             RecorderStatus.COUNTDOWN -> cancelCountdown()
             RecorderStatus.RECORDING, RecorderStatus.PAUSED -> stopActiveRecording()
             RecorderStatus.AWAITING_PERMISSION, RecorderStatus.FINALIZING -> Unit
         }
     }
 
-    private fun startCountdownAndAskRust() {
+    private fun effectiveConfigForDevice(raw: RecorderConfig): RecorderConfig {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return raw
+        return when (raw.audioSource) {
+            AudioSourceOption.INTERNAL -> raw.copy(audioSource = AudioSourceOption.MUTED)
+            AudioSourceOption.BOTH -> raw.copy(audioSource = AudioSourceOption.MICROPHONE)
+            else -> raw
+        }
+    }
+
+    private fun requestPermissionFromRustFirst() {
         countdownJob?.cancel()
-        val cfg = config.value
+        _countdownValue.value = 0
+        val cfg = effectiveConfigForDevice(config.value)
+        _telemetry.value = _telemetry.value.copy(
+            status = RecorderStatus.AWAITING_PERMISSION,
+            lastError = null
+        )
+
+        // Rust valida la configuración con las dimensiones nativas reales del teléfono
+        val (captureW, captureH) = DisplayResolutionResolver.resolveCaptureSize(
+            getApplication(),
+            cfg.resolution
+        )
+        val accepted = runCatching {
+            RustNativeBridge.requestStartFromRust(cfg, captureW, captureH)
+        }.getOrElse { err ->
+            _telemetry.value = _telemetry.value.copy(
+                status = RecorderStatus.IDLE,
+                lastError = err.message ?: "Error solicitando inicio a Rust"
+            )
+            false
+        }
+        if (!accepted && _telemetry.value.status == RecorderStatus.AWAITING_PERMISSION) {
+            _telemetry.value = _telemetry.value.copy(status = RecorderStatus.IDLE)
+        }
+    }
+
+    fun onCapturePermissionGranted(resultCode: Int, data: Intent) {
+        countdownJob?.cancel()
+        val cfg = effectiveConfigForDevice(config.value)
         countdownJob = viewModelScope.launch {
             if (cfg.countdownSeconds > 0) {
                 _telemetry.value = _telemetry.value.copy(
@@ -139,21 +189,17 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             _countdownValue.value = 0
-            _telemetry.value = _telemetry.value.copy(status = RecorderStatus.AWAITING_PERMISSION)
-
-            // Rust valida la configuración y dispara onRustRequestsPermission hacia Kotlin
-            val accepted = runCatching {
-                RustNativeBridge.requestStartFromRust(cfg)
-            }.getOrElse { err ->
-                _telemetry.value = _telemetry.value.copy(
-                    status = RecorderStatus.IDLE,
-                    lastError = err.message ?: "Error solicitando inicio a Rust"
+            _telemetry.value = _telemetry.value.copy(
+                status = RecorderStatus.RECORDING,
+                lastError = null
+            )
+            _launchCaptureRequests.emit(
+                LaunchCaptureRequest(
+                    resultCode = resultCode,
+                    projectionData = data,
+                    includeMicType = cfg.audioSource != AudioSourceOption.MUTED
                 )
-                false
-            }
-            if (!accepted && _telemetry.value.status == RecorderStatus.AWAITING_PERMISSION) {
-                _telemetry.value = _telemetry.value.copy(status = RecorderStatus.IDLE)
-            }
+            )
         }
     }
 
@@ -164,16 +210,11 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onPermissionDeniedByUser() {
+        countdownJob?.cancel()
+        _countdownValue.value = 0
         _telemetry.value = _telemetry.value.copy(
             status = RecorderStatus.IDLE,
             lastError = "Permiso de captura cancelado por el usuario"
-        )
-    }
-
-    fun markRecordingActive() {
-        _telemetry.value = _telemetry.value.copy(
-            status = RecorderStatus.RECORDING,
-            lastError = null
         )
     }
 

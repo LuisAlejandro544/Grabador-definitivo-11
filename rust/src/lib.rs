@@ -256,7 +256,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
             {
                 let guard = engine().lock();
                 if let Some(ref session) = guard.session {
-                    session.internal_audio_queue.push_chunk(buf);
+                    session.internal_audio_buffer.push_samples(&buf);
                 }
             }
             #[cfg(not(target_os = "android"))]
@@ -281,9 +281,7 @@ pub extern "system" fn Java_com_velocerec_core_rustbridge_RustNativeBridge_nativ
     {
         let guard = engine().lock();
         if let Some(ref session) = guard.session {
-            session
-                .paused
-                .store(paused, std::sync::atomic::Ordering::SeqCst);
+            session.set_paused(paused);
         }
     }
     #[cfg(not(target_os = "android"))]

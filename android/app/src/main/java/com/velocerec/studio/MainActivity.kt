@@ -43,6 +43,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.velocerec.core.data.DisplayResolutionResolver
 import com.velocerec.core.model.AudioSourceOption
 import com.velocerec.core.model.RecorderStatus
 import com.velocerec.core.model.RecordingItem
@@ -79,22 +80,26 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            viewModel.markRecordingActive()
-            val svcIntent = Intent(this, ScreenCaptureService::class.java).apply {
-                action = ScreenCaptureService.ACTION_START
-                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(ScreenCaptureService.EXTRA_PROJECTION_DATA, result.data)
-            }
-            ContextCompat.startForegroundService(this, svcIntent)
+            viewModel.onCapturePermissionGranted(result.resultCode, result.data!!)
         } else {
             viewModel.onPermissionDeniedByUser()
+        }
+    }
+
+    private fun effectiveAudioSource(): AudioSourceOption {
+        val raw = viewModel.config.value.audioSource
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return raw
+        return when (raw) {
+            AudioSourceOption.INTERNAL -> AudioSourceOption.MUTED
+            AudioSourceOption.BOTH -> AudioSourceOption.MICROPHONE
+            else -> raw
         }
     }
 
     private val runtimePermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        val audioNeed = viewModel.config.value.audioSource != AudioSourceOption.MUTED
+        val audioNeed = effectiveAudioSource() != AudioSourceOption.MUTED
         val audioGranted = !audioNeed ||
             grants[Manifest.permission.RECORD_AUDIO] == true ||
             hasPermission(Manifest.permission.RECORD_AUDIO)
@@ -116,11 +121,33 @@ class MainActivity : ComponentActivity() {
             val countdown by viewModel.countdownValue.collectAsStateWithLifecycle()
             val recordings by viewModel.recordings.collectAsStateWithLifecycle()
 
-            // Cada vez que Rust solicita permisos vía JNI, Kotlin abre el flujo del sistema
+            // Cada vez que Rust solicita permisos vía JNI, Kotlin abre el flujo del sistema primero
             LaunchedEffect(Unit) {
                 viewModel.rustPermissionRequests.collect {
                     requestNeededPermissionsThenProjection()
                 }
+            }
+
+            // Cuando el usuario acepta el permiso y termina la cuenta regresiva, arranca el servicio
+            LaunchedEffect(Unit) {
+                viewModel.launchCaptureRequests.collect { req ->
+                    val svcIntent = Intent(this@MainActivity, ScreenCaptureService::class.java).apply {
+                        action = ScreenCaptureService.ACTION_START
+                        putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, req.resultCode)
+                        putExtra(ScreenCaptureService.EXTRA_PROJECTION_DATA, req.projectionData)
+                        putExtra(ScreenCaptureService.EXTRA_INCLUDE_MIC_TYPE, req.includeMicType)
+                    }
+                    ContextCompat.startForegroundService(this@MainActivity, svcIntent)
+                }
+            }
+
+            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+            val screenSize = androidx.compose.runtime.remember(
+                configuration.screenWidthDp,
+                configuration.screenHeightDp,
+                configuration.orientation
+            ) {
+                DisplayResolutionResolver.getRealScreenSize(this@MainActivity)
             }
 
             VeloceTheme(themePreference = config.theme) {
@@ -128,7 +155,9 @@ class MainActivity : ComponentActivity() {
                     config = config,
                     telemetry = telemetry,
                     countdownValue = countdown,
+                    recordingsCount = recordings.size,
                     recordings = recordings,
+                    screenSize = screenSize,
                     onPrimaryRecordClick = viewModel::onPrimaryRecordButtonClick,
                     onPauseResumeClick = viewModel::togglePauseResume,
                     onUpdateConfig = viewModel::updateConfig,
@@ -144,7 +173,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestNeededPermissionsThenProjection() {
         val needed = mutableListOf<String>()
-        if (viewModel.config.value.audioSource != AudioSourceOption.MUTED &&
+        if (effectiveAudioSource() != AudioSourceOption.MUTED &&
             !hasPermission(Manifest.permission.RECORD_AUDIO)
         ) {
             needed.add(Manifest.permission.RECORD_AUDIO)
@@ -217,7 +246,9 @@ private fun VeloceAppShell(
     config: com.velocerec.core.model.RecorderConfig,
     telemetry: com.velocerec.core.model.EngineTelemetry,
     countdownValue: Int,
+    recordingsCount: Int,
     recordings: List<RecordingItem>,
+    screenSize: Pair<Int, Int>,
     onPrimaryRecordClick: () -> Unit,
     onPauseResumeClick: () -> Unit,
     onUpdateConfig: ((com.velocerec.core.model.RecorderConfig) -> com.velocerec.core.model.RecorderConfig) -> Unit,
@@ -297,7 +328,8 @@ private fun VeloceAppShell(
                     config = config,
                     telemetry = telemetry,
                     countdownValue = countdownValue,
-                    recordingsCount = recordings.size,
+                    recordingsCount = recordingsCount,
+                    screenSize = screenSize,
                     onPrimaryRecordClick = onPrimaryRecordClick,
                     onPauseResumeClick = onPauseResumeClick,
                     onUpdateConfig = onUpdateConfig,
@@ -325,6 +357,7 @@ private fun VeloceAppShell(
                 SettingsScreen(
                     config = config,
                     isRecordingActive = isRecording,
+                    screenSize = screenSize,
                     onUpdateConfig = onUpdateConfig,
                     onToggleTheme = onToggleTheme
                 )

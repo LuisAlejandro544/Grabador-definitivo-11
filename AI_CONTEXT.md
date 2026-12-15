@@ -5,15 +5,15 @@
 
 ## 2. Contrato de Flujo Kotlin <-> Rust (Invariante Crítico)
 1. El usuario pulsa **Grabar** en `:feature:studio`.
-2. `RecorderViewModel` ejecuta la cuenta regresiva y llama a `RustNativeBridge.requestStartFromRust(config)`.
+2. `RecorderViewModel` llama inmediatamente a `RustNativeBridge.requestStartFromRust(config)`.
 3. **Rust (`lib.rs` -> `bridge.rs`)** valida la configuración y llama a `KotlinBridge::request_capture_permission` vía JNI, invocando `onRustRequestsPermission(...)` en Kotlin.
-4. Kotlin (`MainActivity`) recibe el evento, solicita permisos en tiempo de ejecución (`RECORD_AUDIO`, `POST_NOTIFICATIONS`, `WRITE_EXTERNAL_STORAGE` en API 28) y lanza `MediaProjectionManager.createScreenCaptureIntent()`.
-5. Al concederse el permiso, Kotlin arranca `ScreenCaptureService`, crea un `SurfaceTexture(false)` (sin contexto GL ligado), abre el descriptor de archivo destino MP4 (`OutputTarget`), crea el `VirtualDisplay` y llama a `RustNativeBridge.startNativePipeline(fd, surfaceTexture, config)`.
-6. **Rust (`encoder.rs` + `gl_renderer.rs` + `audio.rs`)** toma el control completo en un hilo nativo:
+4. Kotlin (`MainActivity`) solicita permisos en tiempo de ejecución (`RECORD_AUDIO` si no es Mudo, `POST_NOTIFICATIONS`, `WRITE_EXTERNAL_STORAGE` en API 28) y lanza el diálogo del sistema `MediaProjectionManager.createScreenCaptureIntent()`.
+5. Solo si el usuario concede el permiso, `RecorderViewModel` ejecuta la cuenta regresiva configurada y luego arranca `ScreenCaptureService`, que crea el `SurfaceTexture(false)`, abre el descriptor MP4 (`OutputTarget`), crea el `VirtualDisplay` y llama a `RustNativeBridge.startNativePipeline(fd, surfaceTexture, config)`.
+6. **Rust (`encoder.rs` + `gl_renderer.rs` + `audio.rs`)** toma el control completo en hilos nativos con un `SessionClock` único:
    - Obtiene `ANativeWindow*` de `AMediaCodec_createInputSurface`.
    - Carga `libEGL.so` y `libGLESv2.so` dinámicamente; intenta **OpenGL ES 3.0** (`EGL_CONTEXT_CLIENT_VERSION = 3`, `#version 300 es`, VAO) y cae automáticamente a **OpenGL ES 2.0** (`EGL_CONTEXT_CLIENT_VERSION = 2`, `#version 100`) si falla o si se solicita fallback.
    - Adjunta `ASurfaceTexture` al contexto EGL de Rust (`ASurfaceTexture_attachToGLContext`) para renderizar zero-copy.
-   - Inicia `AAudio` (micrófono) y/o ingiere PCM de audio interno enviado desde Kotlin (`API 29+`), codifica AAC y multiplexa todo a MP4 con `AMediaMuxer`.
+   - Inicia `AAudio` (micrófono con ajuste automático de tasa/canales) y/o ingiere PCM de audio interno enviado desde Kotlin (`API 29+`) en búferes acotados `PcmSampleBuffer`, codifica AAC sincronizado con `SessionClock` y multiplexa todo a MP4 con `AMediaMuxer`.
 
 ## 3. Versiones Exactas y Peculiaridades de API
 - **Rust `1.100.1` (`edition = "2024"`)**:
